@@ -1,0 +1,7 @@
+{
+    "python.analysis.extraPaths": [
+        "./services/users_api",
+        "./services/report_api",
+        "./services/audit_worker"
+    ]
+}

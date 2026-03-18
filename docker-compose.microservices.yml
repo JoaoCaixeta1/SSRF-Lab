@@ -1,0 +1,73 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: ssrf-db
+    environment:
+      POSTGRES_USER: ssrf_user
+      POSTGRES_PASSWORD: ssrf_pass
+      POSTGRES_DB: ssrf
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ssrf-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: admin
+      RABBITMQ_DEFAULT_PASS: admin
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  users-api:
+    build:
+      context: ./services/users_api
+    container_name: users-api
+    depends_on:
+      - db
+      - rabbitmq
+    environment:
+      DATABASE_URL: postgresql://ssrf_user:ssrf_pass@db:5432/ssrf
+      JWT_SECRET_KEY: dev-only-secret
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: app.events
+      RABBITMQ_ROUTING_KEY: audit
+    ports:
+      - "8000:8000"
+
+  report-api:
+    build:
+      context: ./services/report_api
+    container_name: report-api
+    depends_on:
+      - rabbitmq
+    environment:
+      SSRF_MODE: vulnerable
+      SSRF_ALLOWED_HOSTS: example.com,httpbin.org
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: app.events
+      RABBITMQ_ROUTING_KEY: audit
+    ports:
+      - "8001:8001"
+
+  audit-worker:
+    build:
+      context: ./services/audit_worker
+    container_name: audit-worker
+    depends_on:
+      - db
+      - rabbitmq
+    environment:
+      DATABASE_URL: postgresql://ssrf_user:ssrf_pass@db:5432/ssrf
+      RABBITMQ_URL: amqp://admin:admin@rabbitmq:5672/
+      RABBITMQ_EXCHANGE: app.events
+      RABBITMQ_QUEUE: audit.events
+      RABBITMQ_ROUTING_KEY: audit
+
+volumes:
+  postgres_data:
+

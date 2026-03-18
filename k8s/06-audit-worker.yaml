@@ -1,0 +1,30 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-worker
+  namespace: security-machine
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: audit-worker
+  template:
+    metadata:
+      labels:
+        app: audit-worker
+    spec:
+      containers:
+        - name: audit-worker
+          image: audit-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DATABASE_URL
+              value: postgresql://ssrf_user:ssrf_pass@db.security-machine.svc.cluster.local:5432/ssrf
+            - name: RABBITMQ_URL
+              value: amqp://admin:admin@rabbitmq.security-machine.svc.cluster.local:5672/
+            - name: RABBITMQ_EXCHANGE
+              value: app.events
+            - name: RABBITMQ_QUEUE
+              value: audit.events
+            - name: RABBITMQ_ROUTING_KEY
+              value: audit
